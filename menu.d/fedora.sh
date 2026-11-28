@@ -13,9 +13,12 @@ grub_menu_sep '--- Live CD ---'
 while read -r folder; do
 	IFS='_' read -r variant iso_type version rev <<< "${folder}"
 
-	# Check LiveCD kernel existence
-	kernels=("${folder}/images/pxeboot/vmlinuz"*)
-	initrds=("${folder}/images/pxeboot/initrd"*)
+	kernels=("${folder}/boot/x86_64/loader/linux")
+	initrds=("${folder}/boot/x86_64/loader/initrd")
+	if [[ ! -f "${kernels[0]}" || ! -f "${initrds[0]}" ]]; then
+		kernels=("${folder}/images/pxeboot/vmlinuz"*)
+		initrds=("${folder}/images/pxeboot/initrd"*)
+	fi
 	image="${folder}/LiveOS/squashfs.img"
 	[[ -f "${kernels[0]}" && -f "${initrds[0]}" && -f "${image}" ]] || continue
 

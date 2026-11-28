@@ -4,59 +4,32 @@
 source functions.sh
 cd "${LOCAL_PATH}" || exit 1
 
-# Memtest86+, FOSS, but not UEFI-compatible
-url_base="http://www.memtest.org"
-url_regex='download/[0-9.]+/memtest86\+-([0-9.]+)\.bin\.gz'
-output=$(curl -sfL "${url_base}" | grep -Eom1 "${url_regex}")
-if [[ "${output}" =~ ${url_regex} ]]; then
-	version="${BASH_REMATCH[1]}"
-	target="memtest86plus_${version}.bin"
-	url="${url_base}/${output}"
-
-	if [[ -f "${target}" ]]; then
-		echo "Already exists: ${target}"
-	else
-		echo "Extracting ${url} to ${target}"
-
-		temp[m86p]=".tmp.memtest86plus"
-		curl -fsL "${url}" | gzip -d > "${temp[m86p]}"
-
-		if [[ "${PIPESTATUS[0]}" == 0 && "$?" == 0 ]]; then
-			mv "${temp[m86p]}" "${target}"
-		else
-			echo "Download failed"
-			rm -f "${temp[m86p]}"
-		fi
-	fi
+base=https://memtest.org/download
+page=$(curl -fsSL https://memtest.org/)
+release_regex='href="/download/v([0-9]+(\.[0-9]+)+)/mt86plus_[0-9.]+\.binaries\.zip"'
+[[ "${page}" =~ ${release_regex} ]] || panick 'Memtest86+ binary release not found'
+version=${BASH_REMATCH[1]}
+release="v${version}"
+if [[ -s "${release}/memtest.bin" && -s "${release}/memtest.efi" ]]; then
+	echo "Already prepared Memtest86+ ${version}"
+	exit 0
 fi
 
-# Memtest86, not FOSS, we only fetch UEFI image
-url_base="https://www.memtest86.com/"
-ver_regex='MemTest86 \Kv[0-9.]+(?! Free)'
-version=$(curl -sfL "${url_base}/download.htm" | grep -Pom1 "${ver_regex}")
-if [[ -n "${version}" ]]; then
-	target="memtest86_${version}_x64.efi"
-	temp[m86]=".tmp.memtest86"
+temp[work]=$(mktemp -d .prepare.XXXXXXXX)
+work=${temp[work]}
+archive="${release}/mt86plus_${version}.binaries.zip"
+echo "Preparing Memtest86+ ${version}"
+curl -fsSL "${base}/${release}/sha256sum.txt" -o "${work}/sha256sum.txt"
+digest=$(awk -v archive="${archive}" '$2 == archive { print $1 }' "${work}/sha256sum.txt")
+[[ "${digest}" =~ ^[[:xdigit:]]{64}$ ]] || panick "Missing checksum for ${archive}"
+curl -fsSL "${base}/${archive}" -o "${work}/binaries.zip"
+printf '%s  %s\n' "${digest}" "${work}/binaries.zip" | sha256sum --check
 
-	if [[ -f "${target}" ]]; then
-		echo "Already exists: ${target}"
-	else
-		temp[m86]=".tmp.memtest86"
-		url="${url_base}/downloads/memtest86-usb.zip"
-
-		echo "Extracting ${url} to ${temp[m86]}"
-		net_extract "${url}" "${temp[m86]}"
-
-		stderr=$(fatcat -O 1048576 "${temp[m86]}/memtest86-usb.img" \
-			-r /EFI/BOOT/BOOTX64.efi 2>&1 > "${temp[m86]}/bootx64.efi")
-
-		if [[ -n "${stderr}" ]]; then
-			echo "Error when extract memtest86 image:"
-			echo "${stderr}"
-		else
-			mv "${temp[m86]}/bootx64.efi" "${target}"
-		fi
-	fi
-fi
+prefix="mt86p_${version//./}"
+bsdtar -xOf "${work}/binaries.zip" "${prefix}_i586" > "${work}/memtest.bin"
+bsdtar -xOf "${work}/binaries.zip" "${prefix}_x86_64" > "${work}/memtest.efi"
+[[ -s "${work}/memtest.bin" && -s "${work}/memtest.efi" ]] || panick 'Empty Memtest86+ binary'
+mkdir -p "${release}"
+mv "${work}/memtest.bin" "${work}/memtest.efi" "${release}/"
 
 # vim: set ts=4 sw=4 sts=4 noexpandtab nosta:

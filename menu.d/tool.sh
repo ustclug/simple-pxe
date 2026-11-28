@@ -5,27 +5,33 @@
 source functions.sh
 
 do_memtest() {
+	[[ -d "${LOCAL_PATH}/memtest" ]] || return 0
 	cd "${LOCAL_PATH}/memtest" || return 1
+	local dir prefix=""
+	while read -r dir; do
+		if [[ -s "${dir}/memtest.bin" && -s "${dir}/memtest.efi" ]]; then
+			prefix="${dir}/"
+			break
+		fi
+	done < <(printf '%s\n' v[0-9]* | sort -Vr)
 
-	binary=$(ls memtest.efi | sort -ru | head -n1)
-	if [[ -f "${binary}" ]]; then
+	if [[ -f "${prefix}memtest.efi" ]]; then
 		cat <<- EOF
-			if [ \$grub_platform = efi ]; then
+			if [ \$grub_platform = efi -a \$grub_cpu = x86_64 ]; then
 			  menuentry 'Memtest86+ (EFI)' {
 			    echo 'Loading...'
-			    chainloader ${GRUB_PATH}/memtest/${binary}
+			    chainloader ${GRUB_PATH}/memtest/${prefix}memtest.efi
 			  }
 			fi
 		EOF
 	fi
 
-	binary=$(ls memtest.bin | sort -ru | head -n1)
-	if [[ -f "${binary}" ]]; then
+	if [[ -f "${prefix}memtest.bin" ]]; then
 		cat <<- EOF
 			if [ \$grub_platform = pc ]; then
 			  menuentry 'Memtest86+ (BIOS)' {
 			    echo 'Loading...'
-			    linux16 ${GRUB_PATH}/memtest/${binary}
+			    linux16 ${GRUB_PATH}/memtest/${prefix}memtest.bin
 			}
 			fi
 		EOF
@@ -33,6 +39,7 @@ do_memtest() {
 }
 
 do_uefishell() {
+	[[ -d "${PXE_LOCAL_ROOT}/archlinux" ]] || return 0
 	cd "${PXE_LOCAL_ROOT}/archlinux" || return 1
 	local latest=$(ls | sort -ru | head -n1)
 
