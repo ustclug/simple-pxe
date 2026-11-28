@@ -25,6 +25,14 @@ and Clonezilla trees can be reused.
 Fedora preparation uses `jq` to read the official [release catalog](https://fedoraproject.org/releases.json).
 It downloads stable x86-64 Workstation ISOs from `FEDORA_MIRROR` and checks their SHA-256 digests before extraction.
 
+For the Proxmox VE interactive installer, include `proxmox` in both
+`PXE_PREPARE` and `PXE_MENUS`. Preparation downloads the latest stable
+x86-64 VE ISO from `PROXMOX_ISO_MIRROR` and verifies it against the
+[official checksums](https://enterprise.proxmox.com/iso/SHA256SUMS).
+Boot the client in x86-64 UEFI mode. GRUB loads the entire ISO into RAM
+as `/proxmox.iso` for the terminal installer. Legacy BIOS GRUB's initrd
+size limit is too small for the image.
+
 Update menu (no network needed):
 ```
 ./simple-pxe menu
