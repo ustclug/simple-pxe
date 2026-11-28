@@ -66,7 +66,10 @@ do_prepare() {
 			echo "Run ${script}..."
 			parse_header "${script}"
 			mkdir -p "${LOCAL_PATH}"
-			bash "${bash_flags[@]}" "${script}" || status=1
+			bash "${bash_flags[@]}" "${script}" || {
+				printf '==> ERROR: %s failed (exit %d)\n' "${script}" "$?" >&2
+				status=1
+			}
 		fi
 	done
 
